@@ -5,8 +5,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { runKeepalive } from '../scripts/supabase-keepalive.mjs';
 
 const requestConfig = {
-  supabaseUrl: 'https://test.supabase.co///',
-  publishableKey: 'example-test-key'
+  supabaseUrl: '  https://test.supabase.co///  ',
+  publishableKey: '  example-test-key\n'
 };
 
 test('keep-alive row is readable by anon and protected from client writes', async () => {
@@ -19,7 +19,11 @@ test('keep-alive row is readable by anon and protected from client writes', asyn
       create table auth.users (id uuid primary key, email_confirmed_at timestamptz);
       create function auth.uid() returns uuid language sql stable as 'select null::uuid';
     `);
-    for (const migration of ['20261104000000_player_records.sql', '20261207000000_service_keepalive.sql']) {
+    for (const migration of [
+      '20261104000000_player_records.sql',
+      '20261207000000_service_keepalive.sql',
+      '20261207000000_service_keepalive.sql'
+    ]) {
       await db.exec(await readFile(new URL(`../supabase/migrations/${migration}`, import.meta.url), 'utf8'));
     }
 
@@ -54,7 +58,7 @@ test('keep-alive sends the expected GET and accepts a single id 1 row', async ()
       called = true;
       assert.equal(url, 'https://test.supabase.co/rest/v1/service_keepalive?select=id&limit=1');
       assert.equal(options.method, 'GET');
-      assert.deepEqual(options.headers, { apikey: requestConfig.publishableKey, accept: 'application/json' });
+      assert.deepEqual(options.headers, { apikey: 'example-test-key', accept: 'application/json' });
       assert.ok(options.signal instanceof AbortSignal);
       return Response.json([{ id: 1 }]);
     }

@@ -1,15 +1,17 @@
 import { pathToFileURL } from 'node:url';
 
 export async function runKeepalive({ supabaseUrl, publishableKey, fetchImpl = fetch }) {
-  if (!supabaseUrl?.trim()) throw new Error('SUPABASE_URL is required.');
-  if (!publishableKey?.trim()) throw new Error('SUPABASE_PUBLISHABLE_KEY is required.');
+  const baseUrl = supabaseUrl?.trim();
+  const apiKey = publishableKey?.trim();
+  if (!baseUrl) throw new Error('SUPABASE_URL is required.');
+  if (!apiKey) throw new Error('SUPABASE_PUBLISHABLE_KEY is required.');
 
-  const url = supabaseUrl.replace(/\/+$/, '') + '/rest/v1/service_keepalive?select=id&limit=1';
+  const url = baseUrl.replace(/\/+$/, '') + '/rest/v1/service_keepalive?select=id&limit=1';
   let response;
   try {
     response = await fetchImpl(url, {
       method: 'GET',
-      headers: { apikey: publishableKey, accept: 'application/json' },
+      headers: { apikey: apiKey, accept: 'application/json' },
       signal: AbortSignal.timeout(15_000),
       redirect: 'error'
     });
