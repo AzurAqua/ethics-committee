@@ -1,6 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 import { version as appVersion } from '../package.json';
-import { actions, applyAction, cellState, emptyRecord, legalActions, tracks } from './tracks.js';
+import {
+  actions, applyAction, candlelightCap, cellState, emptyRecord, legalActions, normalizeCandlelight,
+  toggleCandlelight, tracks
+} from './tracks.js';
 import { authErrorMessage, confirmEmailLink, readEmailLink, submitAuth } from './auth-flow.js';
 import './style.css';
 
@@ -40,6 +43,13 @@ app.innerHTML = `
       </div>
       <div class="statusbar"><p id="status" role="status" aria-live="polite"></p><button id="refresh" class="button text-button" hidden>刷新记录</button></div>
       <div id="tracks" class="tracks"></div>
+      <section id="candlelight" class="track track-3 candlelight" aria-labelledby="candlelight-title" hidden>
+        <div class="track-head">
+          <h3 id="candlelight-title">烛光</h3>
+          <div id="candlelight-count" class="count" aria-live="polite" aria-atomic="true"><strong></strong><span></span></div>
+        </div>
+        <div id="candlelight-grid" class="track-grid candlelight-grid"></div>
+      </section>
     </section>
     <details class="help-panel">
       <summary>使用说明与问题反馈</summary>
@@ -138,6 +148,42 @@ function makeBoard() {
 }
 
 const board = makeBoard();
+const candlelightCard = byId('candlelight');
+const candlelightGrid = byId('candlelight-grid');
+const candlelightCount = byId('candlelight-count');
+
+function renderCandlelight() {
+  const { candlelight } = record;
+  const editable = canEdit();
+  candlelightCard.hidden = candlelight.length === 0;
+  while (candlelightGrid.childElementCount > candlelight.length) {
+    candlelightGrid.lastElementChild.remove();
+  }
+  candlelight.forEach((lit, index) => {
+    const cell = index + 1;
+    let button = candlelightGrid.children[index];
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'cell';
+      button.addEventListener('click', () => void toggleCandlelightAction(cell));
+      candlelightGrid.append(button);
+    }
+    button.dataset.state = lit ? 'lit' : 'dim';
+    button.disabled = !editable && !busy;
+    button.setAttribute('aria-disabled', String(!editable));
+    button.setAttribute('aria-pressed', String(lit));
+    const state = lit ? '紫色亮起' : '灰色暗淡';
+    const instruction = editable ? '，点击切换为' + (lit ? '灰色暗淡' : '紫色亮起') : '';
+    button.setAttribute('aria-label', '烛光第 ' + cell + ' 格，' + state + instruction);
+  });
+  const litCount = String(candlelight.filter(Boolean).length);
+  const total = ' / ' + candlelight.length;
+  const [count, cap] = candlelightCount.children;
+  if (count.textContent !== litCount) count.textContent = litCount;
+  if (cap.textContent !== total) cap.textContent = total;
+}
+
 function render() {
   accountButton.hidden = !client || recovery;
   accountButton.textContent = session ? '退出' : managedAccounts ? '登录' : '登录 / 注册';
@@ -163,6 +209,7 @@ function render() {
       button.setAttribute('aria-label', details.filter(Boolean).join('，'));
     });
   }
+  renderCandlelight();
 }
 
 function selectCell(track, cell) {
@@ -196,6 +243,12 @@ function finishWork(currentEpoch) {
   }
 }
 
+function readRecord(data) {
+  if (!data) return emptyRecord();
+  const { lit, grey, revision } = data;
+  return { lit, grey, candlelight: normalizeCandlelight(data), revision };
+}
+
 async function sync(quiet = false) {
   if (!client || !session || recovery) return;
   if (busy) {
@@ -209,12 +262,12 @@ async function sync(quiet = false) {
   render();
   try {
     const { data, error } = await client.from('player_records')
-      .select('lit, grey, revision').eq('player_id', player).maybeSingle();
+      .select('lit, grey, candlelight, revision').eq('player_id', player).maybeSingle();
     if (currentEpoch !== epoch) return;
     if (error) throw error;
     const wasReady = ready;
     const changed = (data?.revision ?? 0) !== record.revision;
-    record = data ?? emptyRecord();
+    record = readRecord(data);
     ready = true;
     if (changed && choice.open) choice.close('cancel');
     if (quiet && wasReady && changed) announce('记录已在另一台设备更新', 'info');
@@ -229,25 +282,38 @@ async function sync(quiet = false) {
   }
 }
 
-async function save(track, cell, action) {
+function save(track, cell, action) {
   if (!canEdit() || !legalActions(record, track, cell).includes(action)) return;
   if (!client) {
     record = applyAction(record, track, cell, action);
     render();
     return;
   }
+  return saveRecord('apply_track_action', { p_track: track + 1, p_cell: cell, p_action: action });
+}
+
+function toggleCandlelightAction(cell) {
+  if (!canEdit() || cell < 1 || cell > candlelightCap(record)) return;
+  if (!client) {
+    record = toggleCandlelight(record, cell);
+    render();
+    return;
+  }
+  return saveRecord('toggle_candlelight', { p_cell: cell });
+}
+
+async function saveRecord(rpc, args) {
   const currentEpoch = epoch;
   busy = true;
   announce('正在保存…');
   render();
   try {
-    const { data, error } = await client.rpc('apply_track_action', {
-      p_track: track + 1, p_cell: cell, p_action: action, p_revision: record.revision,
-      p_player: session.user.id
+    const { data, error } = await client.rpc(rpc, {
+      ...args, p_revision: record.revision, p_player: session.user.id
     });
     if (currentEpoch !== epoch) return;
     if (error || !data) throw error ?? new Error('Empty response');
-    record = { lit: data.lit, grey: data.grey, revision: data.revision };
+    record = readRecord(data);
     announce(data.conflict ? '记录已在另一台设备更新' : '已保存', data.conflict ? 'info' : 'ok');
   } catch {
     if (currentEpoch === epoch) {

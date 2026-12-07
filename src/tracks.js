@@ -49,7 +49,24 @@ export const actions = {
 };
 
 export function emptyRecord() {
-  return { lit: [0, 0, 0, 0], grey: [0, 0, 0, 0], revision: 0 };
+  return { lit: [0, 0, 0, 0], grey: [0, 0, 0, 0], candlelight: [], revision: 0 };
+}
+
+export function candlelightCap(record) {
+  return record.lit[3] > 0 ? 9 + record.lit[3] : 0;
+}
+
+export function normalizeCandlelight(record) {
+  return Array.from({ length: candlelightCap(record) }, (_, index) => record.candlelight?.[index] ?? true);
+}
+
+export function toggleCandlelight(record, cell) {
+  if (!Number.isInteger(cell) || cell < 1 || cell > candlelightCap(record)) {
+    throw new Error('该烛光格不存在');
+  }
+  const candlelight = normalizeCandlelight(record);
+  candlelight[cell - 1] = !candlelight[cell - 1];
+  return { ...record, candlelight, revision: record.revision + 1 };
 }
 
 export function cellState(record, track, cell) {
@@ -73,10 +90,11 @@ export function legalActions(record, track, cell) {
 
 export function applyAction(record, track, cell, action) {
   if (!legalActions(record, track, cell).includes(action)) throw new Error('该格当前无法执行此操作');
-  const next = { lit: [...record.lit], grey: [...record.grey], revision: record.revision + 1 };
+  const next = { ...record, lit: [...record.lit], grey: [...record.grey], revision: record.revision + 1 };
   if (action === 'light') next.lit[track]++;
   if (action === 'unlight') next.lit[track]--;
   if (action === 'gray') next.grey[track]++;
   if (action === 'ungray') next.grey[track]--;
+  next.candlelight = normalizeCandlelight(next);
   return next;
 }
