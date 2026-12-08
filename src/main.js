@@ -28,10 +28,20 @@ app.innerHTML = `
         <p>记录每一次推进，也留意时间留下的痕迹。</p>
         <div class="hero-index">FIELD RECORD <i></i> 04 TRACKS</div>
       </div>
+      <div class="hero-stamp" aria-hidden="true"><span>DOSSIER</span><b>EC · 内部</b></div>
       <svg class="hero-mark" viewBox="0 0 320 230" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="hero-mark-fade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#c8e67a" stop-opacity=".14" />
+            <stop offset="1" stop-color="#c8e67a" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path class="grid" d="M8 190h304M8 166h304M8 143h304M161 0v230" stroke-dasharray="3 7" />
+        <path d="M161 10 290 222H32Z" fill="url(#hero-mark-fade)" stroke="none" />
         <path d="M161 10 290 222H32Z M161 49 266 222H56Z M161 86 242 222H80Z M161 124 219 222H103Z" />
-        <path d="M8 190h304M8 166h304M8 143h304M161 0v230" stroke-dasharray="3 7" />
+        <path class="ticks" d="M32 222v-7M56 222v-7M80 222v-7M103 222v-7M219 222v-7M242 222v-7M266 222v-7M290 222v-7" />
         <path class="accent" d="m161 124 34 59h-68Z" />
+        <circle cx="161" cy="124" r="11" class="dot-ring" />
         <circle cx="161" cy="124" r="5" class="dot" />
       </svg>
     </section>
@@ -39,13 +49,14 @@ app.innerHTML = `
     <section class="workspace" aria-label="进程轨道">
       <div class="board-bar">
         <div class="board-title"><span>01 /</span><h2>进程轨道</h2></div>
-        <div class="legend" aria-label="格子状态图例"><span><i class="legend-lit"></i>点亮</span><span><i class="legend-blank"></i>空白</span><span><i class="legend-grey"></i>划去</span></div>
+        <div class="legend" aria-label="格子状态图例"><span><i class="legend-lit"></i>点亮</span><span><i class="legend-blank"></i>空白</span><span><i class="legend-grey"></i>划去</span><span><i class="legend-available"></i>可操作</span></div>
       </div>
       <div class="statusbar"><p id="status" role="status" aria-live="polite"></p><button id="refresh" class="button text-button" hidden>刷新记录</button></div>
       <div id="tracks" class="tracks"></div>
       <section id="candlelight" class="track track-3 candlelight" aria-labelledby="candlelight-title" hidden>
         <div class="track-head">
-          <h3 id="candlelight-title">烛光</h3>
+          <div class="track-id candle-id" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1.6c.5 2.1 3.4 3.7 3.4 6.9A3.4 3.4 0 0 1 8 11.9a3.4 3.4 0 0 1-3.4-3.4c0-2.1 1.5-3.1 2-4.8.4.9.9 1.5 1.4 1.9.4-1 .3-2.6 0-4Z" fill="currentColor" /><path d="M8 12v2.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></div>
+          <div><p>CANDLELIGHT</p><h3 id="candlelight-title">烛光</h3></div>
           <div id="candlelight-count" class="count" aria-live="polite" aria-atomic="true"><strong></strong><span></span></div>
         </div>
         <div id="candlelight-grid" class="track-grid candlelight-grid"></div>
