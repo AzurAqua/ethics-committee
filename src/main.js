@@ -99,6 +99,8 @@ app.innerHTML = `
 
 const byId = (id) => document.getElementById(id);
 const choice = byId('choice');
+const choiceForm = choice.querySelector('form');
+const choiceConfirmButtons = [...choiceForm.querySelectorAll('button[value="gray"], button[value="light"]')];
 const auth = byId('auth');
 const refresh = byId('refresh');
 const accountButton = byId('account-button');
@@ -202,6 +204,9 @@ function render() {
   byId('account-label').textContent = recovery ? '密码重置' : session?.user.email ?? (client ? '' : '本机试用');
   refresh.hidden = !session || recovery;
   refresh.disabled = busy;
+  const choiceEditable = canEdit() && Boolean(selectedCell)
+    && selectedCell.epoch === epoch && selectedCell.revision === record.revision;
+  for (const button of choiceConfirmButtons) button.disabled = !choiceEditable;
   const labels = { lit: '已点亮', blank: '空白', grey: '已变灰' };
 
   for (const [index, { cells, count }] of board.entries()) {
@@ -223,6 +228,11 @@ function render() {
   renderCandlelight();
 }
 
+function closeChoice() {
+  selectedCell = null;
+  if (choice.open) choice.close('cancel');
+}
+
 function selectCell(track, cell) {
   if (!canEdit()) return;
   const allowed = legalActions(record, track, cell);
@@ -232,16 +242,28 @@ function selectCell(track, cell) {
     selectedCell = { track, cell, epoch, revision: record.revision };
     byId('choice-detail').textContent = tracks[track].name + ' · 第 ' + cell + ' 格';
     choice.returnValue = 'cancel';
+    render();
     choice.showModal();
   }
 }
 
-choice.addEventListener('close', () => {
+choiceForm.addEventListener('submit', (event) => {
+  const action = event.submitter?.value;
   const selected = selectedCell;
+  if (action !== 'light' && action !== 'gray') {
+    selectedCell = null;
+    return;
+  }
+  if (!selected || selected.epoch !== epoch || selected.revision !== record.revision || !canEdit()) {
+    event.preventDefault();
+    return;
+  }
   selectedCell = null;
-  const action = choice.returnValue;
-  if (!selected || selected.epoch !== epoch || selected.revision !== record.revision || !canEdit()) return;
-  if (action === 'light' || action === 'gray') void save(selected.track, selected.cell, action);
+  void save(selected.track, selected.cell, action);
+});
+
+choice.addEventListener('cancel', () => {
+  selectedCell = null;
 });
 
 function finishWork(currentEpoch) {
@@ -280,7 +302,7 @@ async function sync(quiet = false) {
     const changed = (data?.revision ?? 0) !== record.revision;
     record = readRecord(data);
     ready = true;
-    if (changed && choice.open) choice.close('cancel');
+    if (changed) closeChoice();
     if (quiet && wasReady && changed) announce('记录已在另一台设备更新', 'info');
     else if (!quiet || !wasReady) announce('已同步', 'ok');
   } catch {
@@ -401,7 +423,7 @@ function setSession(next) {
     refreshPending = false;
     record = emptyRecord();
     ready = false;
-    if (choice.open) choice.close('cancel');
+    closeChoice();
   }
   render();
   if (recovery || pendingEmailLink) return;
